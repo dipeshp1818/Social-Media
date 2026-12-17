@@ -196,3 +196,6 @@ a:hover { text-decoration: underline; }
 .textarea.sm { min-height: 54px; }
 .slide-tools { display: flex; gap: 4px; flex-wrap: wrap; }
 .slide-tools .btn { flex: 1; padding: 4px 6px; }
+.slide-edit { border-radius: 12px; padding: 4px; border: 2px solid transparent; }
+.slide-edit.active { border-color: #f3c2d6; }
+.slide-edit.drag { border-color: var(--brand); background: #fbe9f0; }

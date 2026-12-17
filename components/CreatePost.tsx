@@ -34,6 +34,8 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
   const [photos, setPhotos] = useState<(string | undefined)[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<Record<number, string>>({});
   const [layout, setLayout] = useState<"split" | "overlay">("split");
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [dragOver, setDragOver] = useState<number | null>(null);
   const [when, setWhen] = useState("");
 
   const [busy, setBusy] = useState("");
@@ -149,6 +151,33 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
     }
   }
 
+  async function addImageFile(i: number, file: File | Blob | null | undefined) {
+    if (!file || !file.type.startsWith("image/")) return;
+    try {
+      await setPhoto(i, await toSquareJpeg(file as File));
+      setActiveSlide(i);
+      setMsg({ kind: "ok", text: `Photo added to slide ${i + 1}.` });
+    } catch (e: any) {
+      setMsg({ kind: "err", text: e.message });
+    }
+  }
+
+  // Paste an image copied from Gemini (right-click → Copy image), then Ctrl+V anywhere on this screen.
+  useEffect(() => {
+    function onPaste(e: ClipboardEvent) {
+      if (!slides.length) return;
+      const item = Array.from(e.clipboardData?.items ?? []).find((it) => it.type.startsWith("image/"));
+      if (!item) return;
+      e.preventDefault();
+      // Fill the selected slide if it has no photo; otherwise the next empty one; otherwise replace the selected one.
+      const empty = slides.findIndex((_, i) => !photos[i]);
+      const target = !photos[activeSlide] ? activeSlide : empty >= 0 ? empty : activeSlide;
+      addImageFile(target, item.getAsFile());
+    }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function copyPrompt(i: number) {
     const text = photoPrompt({ topic, slideTitle: slides[i]?.title, brief: project?.brief });
     try {
@@ -159,7 +188,7 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
     window.open("https://gemini.google.com/app", "_blank", "noopener");
     setMsg({
       kind: "info",
-      text: `Image prompt for slide ${i + 1} copied. Paste it in Gemini (opened in a new tab), download the image, then click 📷 Photo under slide ${i + 1}.`,
+      text: `Image prompt for slide ${i + 1} copied. Paste it in Gemini (new tab). Then right-click the image → Copy image, come back here and press Ctrl+V — or drag the image onto slide ${i + 1}.`,
     });
   }
 
@@ -385,12 +414,26 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
                 <div className="chip-group-label">{format === "single" ? "Image" : `Slides (${slides.length})`}</div>
                 {!photos.some(Boolean) && (
                   <div className="notice info" style={{ fontSize: 13 }}>
-                    Tip: posts with a real photo look far better. Click <b>📋 Prompt</b> to get a free image from Gemini, then <b>📷 Photo</b> to add it.
+                    Tip: posts with a real photo look far better. Click <b>📋 Prompt</b> to get a free image from Gemini, then add it: <b>paste it here (Ctrl+V)</b>, drag it onto a slide, or click <b>📷 Photo</b>.
                   </div>
                 )}
                 <div className="slides">
                   {slides.map((sl, i) => (
-                    <div key={i} className="slide-edit">
+                    <div
+                      key={i}
+                      className={`slide-edit ${activeSlide === i ? "active" : ""} ${dragOver === i ? "drag" : ""}`}
+                      onClick={() => setActiveSlide(i)}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragOver(i);
+                      }}
+                      onDragLeave={() => setDragOver(null)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setDragOver(null);
+                        addImageFile(i, e.dataTransfer.files?.[0]);
+                      }}
+                    >
                       {images[i] ? (
                         <div className="slide img">
                           <img src={images[i]} alt={`Slide ${i + 1}`} />
