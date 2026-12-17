@@ -6,6 +6,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const has = (...keys: string[]) => keys.every((k) => !!process.env[k]);
   return NextResponse.json({
+    gemini: has("GEMINI_API_KEY"),
     openai: has("OPENAI_API_KEY"),
     canva: has("CANVA_ACCESS_TOKEN", "CANVA_BRAND_TEMPLATE_ID"),
     instagram: has("IG_USER_ID", "IG_ACCESS_TOKEN"),

@@ -26,6 +26,7 @@ export async function POST(req: Request) {
     const { data, error } = await getDb()
       .from("posts")
       .insert({
+        ...(b.project_id ? { project_id: b.project_id } : {}),
         topic: b.topic,
         caption: b.caption,
         hashtags: b.hashtags ?? [],

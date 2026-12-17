@@ -1,10 +1,19 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { api, Hashtags, Slide } from "./api";
+import ProjectPicker from "./ProjectPicker";
+import { Project, projectContext } from "./projects";
 
-type Props = { initialTopic?: string };
+type Props = {
+  initialTopic?: string;
+  projects: Project[];
+  projectId: string;
+  onProjectChange: (id: string) => void;
+};
 
-export default function CreatePost({ initialTopic = "" }: Props) {
+export default function CreatePost({ initialTopic = "", projects, projectId, onProjectChange }: Props) {
+  const project = projects.find((p) => p.id === projectId) ?? null;
+  const ctx = projectContext(project);
   const [topic, setTopic] = useState(initialTopic);
   const [format, setFormat] = useState<"single" | "carousel">("carousel");
   const [slideCount, setSlideCount] = useState(6);
@@ -49,9 +58,9 @@ export default function CreatePost({ initialTopic = "" }: Props) {
     run("generate", async () => {
       const n = format === "single" ? 1 : slideCount;
       const [c, s, h] = await Promise.all([
-        api("/api/skills/caption-writer", { topic, language, slides: n }),
-        api("/api/skills/carousel-planner", { topic, language, slides: n }),
-        api("/api/skills/hashtag-researcher", { topic, niche: niche || undefined }),
+        api("/api/skills/caption-writer", { topic, language, slides: n, project: ctx }),
+        api("/api/skills/carousel-planner", { topic, language, slides: n, project: ctx }),
+        api("/api/skills/hashtag-researcher", { topic, niche: niche || undefined, project: ctx }),
       ]);
       setCaption(c.caption ?? "");
       setSlides((s.slides ?? []).slice(0, n));
@@ -81,6 +90,7 @@ export default function CreatePost({ initialTopic = "" }: Props) {
   const save = (scheduled: boolean) =>
     run(scheduled ? "schedule" : "draft", async () => {
       await api("/api/posts", {
+        project_id: project && /^[0-9a-f-]{36}$/i.test(project.id) ? project.id : null,
         topic,
         caption,
         hashtags: activeTags,
@@ -102,6 +112,7 @@ export default function CreatePost({ initialTopic = "" }: Props) {
       return next;
     });
 
+  const igName = project?.handles.find((h) => h.platform === "instagram")?.username ?? "your_brand";
   const spin = (label: string) => (busy === label ? <span className="spinner" /> : null);
   const hasContent = !!caption;
 
@@ -116,6 +127,7 @@ export default function CreatePost({ initialTopic = "" }: Props) {
         <div>
           <div className="card">
             <h2>1. Brief</h2>
+            <ProjectPicker projects={projects} value={projectId} onChange={onProjectChange} />
             <div className="field">
               <label>What is the post about?</label>
               <textarea
@@ -259,7 +271,7 @@ export default function CreatePost({ initialTopic = "" }: Props) {
               <div className="card">
                 <h2>Instagram preview</h2>
                 <div className="ig">
-                  <div className="ig-head"><div className="ig-avatar" /> your_brand</div>
+                  <div className="ig-head"><div className="ig-avatar" /> {igName}</div>
                   <div className="slide" style={{ borderRadius: 0, aspectRatio: "1", padding: images[0] ? 0 : 22 }}>
                     {images[0] ? (
                       <img src={images[0]} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
@@ -271,7 +283,7 @@ export default function CreatePost({ initialTopic = "" }: Props) {
                     )}
                   </div>
                   <div className="ig-body">
-                    <b>your_brand</b> {caption}
+                    <b>{igName}</b> {caption}
                     {"\n\n"}
                     <span className="ig-tags">{activeTags.map((t) => `#${t}`).join(" ")}</span>
                   </div>

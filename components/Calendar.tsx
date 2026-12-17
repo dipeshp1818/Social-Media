@@ -1,10 +1,20 @@
 "use client";
 import { useState } from "react";
 import { api } from "./api";
+import ProjectPicker from "./ProjectPicker";
+import { Project, projectContext } from "./projects";
 
 type Item = { date: string; format: string; topic: string; goal: string };
 
-export default function Calendar({ onCreate }: { onCreate: (topic: string) => void }) {
+type Props = {
+  onCreate: (topic: string) => void;
+  projects: Project[];
+  projectId: string;
+  onProjectChange: (id: string) => void;
+};
+
+export default function Calendar({ onCreate, projects, projectId, onProjectChange }: Props) {
+  const project = projects.find((p) => p.id === projectId) ?? null;
   const next = new Date();
   next.setDate(1);
   next.setMonth(next.getMonth() + 1);
@@ -19,7 +29,7 @@ export default function Calendar({ onCreate }: { onCreate: (topic: string) => vo
     setBusy(true);
     setErr("");
     try {
-      const r = await api("/api/skills/content-calendar", { month, postsPerWeek: perWeek, business: about || undefined });
+      const r = await api("/api/skills/content-calendar", { month, postsPerWeek: perWeek, business: about || undefined, project: projectContext(project) });
       setItems((r.posts ?? []).sort((a: Item, b: Item) => a.date.localeCompare(b.date)));
     } catch (e: any) {
       setErr(e.message);
@@ -34,6 +44,9 @@ export default function Calendar({ onCreate }: { onCreate: (topic: string) => vo
         <p>Plan a month of posts with a mix of formats, goals and festivals. Click “Create” to turn an idea into a post.</p>
       </div>
       <div className="card">
+        <div style={{ maxWidth: 420 }}>
+          <ProjectPicker projects={projects} value={projectId} onChange={onProjectChange} />
+        </div>
         <div className="row" style={{ alignItems: "end" }}>
           <div className="field">
             <label>Month</label>

@@ -1,10 +1,15 @@
 "use client";
 import { useState } from "react";
 import { api } from "./api";
+import ProjectPicker from "./ProjectPicker";
+import { Project, projectContext } from "./projects";
 
 type Variant = { primaryText: string; headline: string; description: string; cta: string };
 
-export default function AdCopy() {
+type Props = { projects: Project[]; projectId: string; onProjectChange: (id: string) => void };
+
+export default function AdCopy({ projects, projectId, onProjectChange }: Props) {
+  const project = projects.find((p) => p.id === projectId) ?? null;
   const [product, setProduct] = useState("");
   const [offer, setOffer] = useState("");
   const [audience, setAudience] = useState("");
@@ -17,7 +22,7 @@ export default function AdCopy() {
     setBusy(true);
     setErr("");
     try {
-      const r = await api("/api/skills/ad-copy-writer", { product, offer: offer || undefined, audience: audience || undefined });
+      const r = await api("/api/skills/ad-copy-writer", { product, offer: offer || undefined, audience: audience || undefined, project: projectContext(project) });
       setVariants(r.variants ?? []);
     } catch (e: any) {
       setErr(e.message);
@@ -39,6 +44,7 @@ export default function AdCopy() {
       </div>
       <div className="grid-2">
         <div className="card">
+          <ProjectPicker projects={projects} value={projectId} onChange={onProjectChange} />
           <div className="field">
             <label>Product or service</label>
             <textarea className="textarea" style={{ minHeight: 80 }} placeholder="e.g. Vitamin C face serum, 30 ml" value={product} onChange={(e) => setProduct(e.target.value)} />

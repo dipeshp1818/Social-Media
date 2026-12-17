@@ -4,7 +4,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import OpenAI from "openai";
+import { generateJSON } from "@/lib/ai";
 
 const SKILLS_DIR = path.join(process.cwd(), "skills");
 
@@ -13,8 +13,14 @@ export type Skill = {
   description: string;
   include: string[];
   output?: string;
-  model?: string;
   instructions: string;
+};
+
+/** A project's brief, passed into every skill so the AI writes for that brand. */
+export type ProjectContext = {
+  name?: string;
+  brief?: string;
+  handles?: { platform: string; username: string }[];
 };
 
 function parse(raw: string, folder: string): Skill {
@@ -31,7 +37,6 @@ function parse(raw: string, folder: string): Skill {
     description: meta.description || "",
     include: meta.include ? meta.include.split(",").map((s) => s.trim()).filter(Boolean) : [],
     output: meta.output,
-    model: meta.model,
     instructions: (m ? m[2] : raw).trim(),
   };
 }
@@ -52,29 +57,32 @@ export async function getSkill(name: string): Promise<Skill> {
   return parse(raw, name);
 }
 
-let client: OpenAI | null = null;
-const ai = () => (client ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY }));
+function projectSection(p?: ProjectContext) {
+  if (!p?.brief && !p?.name) return "";
+  const handles = (p.handles ?? []).map((h) => `${h.platform}: @${h.username}`).join(", ");
+  return [
+    "# Project brief (this overrides the generic brand voice where they differ)",
+    p.name ? `Project: ${p.name}` : "",
+    handles ? `Social handles: ${handles}` : "",
+    p.brief ?? "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
 
 /** Run a skill on some input and return its JSON result. */
-export async function runSkill(name: string, input: unknown) {
+export async function runSkill(name: string, input: unknown, project?: ProjectContext) {
   const skill = await getSkill(name);
   const included = await Promise.all(skill.include.map(getSkill));
 
   const system = [
     ...included.map((s) => s.instructions),
+    projectSection(project),
     skill.instructions,
-    skill.output ? `Output JSON shape: ${skill.output}` : "",
+    skill.output ? `Reply ONLY with a JSON object of this shape: ${skill.output}` : "Reply ONLY with a JSON object.",
   ]
     .filter(Boolean)
     .join("\n\n---\n\n");
 
-  const res = await ai().chat.completions.create({
-    model: skill.model || process.env.OPENAI_MODEL || "gpt-4o-mini",
-    response_format: { type: "json_object" },
-    messages: [
-      { role: "system", content: system },
-      { role: "user", content: typeof input === "string" ? input : JSON.stringify(input) },
-    ],
-  });
-  return JSON.parse(res.choices[0].message.content ?? "{}");
+  return generateJSON(system, typeof input === "string" ? input : JSON.stringify(input));
 }

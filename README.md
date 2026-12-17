@@ -5,6 +5,7 @@ AI-powered tool to create and publish Instagram posts and manage Meta Ads.
 **Flow:** topic → AI caption + hashtags (OpenAI) → design from Canva brand template → preview & edit → publish to Instagram (now or scheduled).
 
 ## Screens
+- **Projects** – one per brand/client: add Instagram and other handles, write a brief, get an AI review (score, audience, voice, content pillars, per-handle tips, improved brief). Every post, calendar and ad is written in the chosen project's voice.
 - **Create post** – brief → AI caption, slide text, hashtags → Canva design → publish or schedule
 - **Calendar** – AI month plan; one click turns an idea into a post
 - **Posts** – drafts, scheduled and published
@@ -14,7 +15,8 @@ AI-powered tool to create and publish Instagram posts and manage Meta Ads.
 
 ## Stack
 - Next.js (App Router) on **Vercel**
-- **OpenAI API** – captions, carousel text, hashtag ideas
+- **Google Gemini** (default, free tier) – captions, carousel text, hashtags, reviews
+- **OpenAI API** (optional, paid backup)
 - **Canva Connect API** – autofill brand templates, export PNG
 - **Instagram Graph API** – publish single images & carousels (2–10 slides)
 - **Supabase** – posts & schedule
@@ -40,7 +42,7 @@ Skills are instruction files in `skills/<name>/SKILL.md`. The AI follows them fo
 ## Setup
 1. `npm install`
 2. Copy `.env.example` to `.env.local` and fill in keys (never commit them).
-3. Create the `posts` table (SQL in `lib/db.ts`).
+3. (Optional) Run `supabase/schema.sql` in Supabase to store projects and posts. Without it, projects are kept in the browser.
 4. In Canva, make a brand template with data fields labelled `title` and `body`.
 5. `npm run dev`
 
@@ -48,7 +50,7 @@ Skills are instruction files in `skills/<name>/SKILL.md`. The AI follows them fo
 Import this repo in Vercel, add the same environment variables, and deploy.
 
 ## Requirements / notes
-- OpenAI **API** key (billed separately from a ChatGPT subscription).
+- A free **Gemini API key** from aistudio.google.com (OpenAI API key optional).
 - Instagram **Business or Creator** account linked to a Facebook Page; Meta app with `instagram_content_publish` permission.
 - Canva Autofill needs a plan with brand templates/autofill.
 - Instagram limits API publishing per account per 24h; hashtag search is limited to 30 unique tags per 7 days.

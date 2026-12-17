@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 
 const services = [
-  { key: "openai", name: "OpenAI", what: "Captions, slide text, hashtags, ad copy", vars: "OPENAI_API_KEY" },
+  { key: "gemini", name: "Google Gemini (free)", what: "Default AI: captions, hashtags, reviews, ad copy. Free key from aistudio.google.com", vars: "GEMINI_API_KEY" },
+  { key: "openai", name: "ChatGPT / OpenAI (optional, paid)", what: "Backup AI, used only if Gemini isn't set or AI_PROVIDER=openai", vars: "OPENAI_API_KEY" },
   { key: "canva", name: "Canva", what: "Designs images from your brand template", vars: "CANVA_ACCESS_TOKEN, CANVA_BRAND_TEMPLATE_ID" },
-  { key: "instagram", name: "Instagram", what: "Publishes posts and carousels", vars: "IG_USER_ID, IG_ACCESS_TOKEN" },
+  { key: "instagram", name: "Instagram", what: "Publishes posts; also lets project reviews read public profile data", vars: "IG_USER_ID, IG_ACCESS_TOKEN" },
   { key: "metaAds", name: "Meta Ads", what: "Campaigns and ad reports (coming next)", vars: "META_AD_ACCOUNT_ID" },
-  { key: "supabase", name: "Supabase", what: "Saves drafts and scheduled posts", vars: "SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY" },
+  { key: "supabase", name: "Supabase", what: "Saves projects, drafts and scheduled posts (run supabase/schema.sql once)", vars: "SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY" },
   { key: "blob", name: "Vercel Blob", what: "Hosts images so Instagram can fetch them", vars: "BLOB_READ_WRITE_TOKEN" },
   { key: "cron", name: "Scheduler", what: "Daily publishing at 9:00 AM IST", vars: "CRON_SECRET" },
 ];
