@@ -13,6 +13,22 @@ AI-powered tool to create and publish Instagram posts and manage Meta Ads.
 - **Vercel Blob** – public image hosting (Instagram needs public URLs)
 - **Vercel Cron** – hourly scheduled publishing
 
+## Skills
+Skills are instruction files in `skills/<name>/SKILL.md`. The AI follows them for one job each, so you can change how the tool writes without touching code.
+
+| Skill | What it does |
+| --- | --- |
+| `brand-voice` | Your brand rules; automatically added to every other skill |
+| `caption-writer` | Hook + body + call to action |
+| `hashtag-researcher` | Broad / medium / niche / local hashtag set |
+| `carousel-planner` | Text for each carousel slide (2–10) |
+| `ad-copy-writer` | 3 Meta ad variations for A/B testing |
+| `content-calendar` | A month of post ideas with Indian festivals |
+
+- List skills: `GET /api/skills`
+- Run a skill: `POST /api/skills/<name>` with JSON input, e.g. `{"topic": "monsoon skincare", "slides": 6}`
+- Add a skill: create `skills/my-skill/SKILL.md` with a header (`name`, `description`, optional `include: brand-voice`, `output`, `model`) and the instructions below it. No code changes needed.
+
 ## Setup
 1. `npm install`
 2. Copy `.env.example` to `.env.local` and fill in keys (never commit them).

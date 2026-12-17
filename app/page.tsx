@@ -25,7 +25,7 @@ export default function Home() {
         call("/api/hashtags", { topic }),
       ]);
       setCaption(c.caption ?? "");
-      setTags([...(h.broad ?? []), ...(h.medium ?? []), ...(h.niche ?? [])].slice(0, 30));
+      setTags([...(h.broad ?? []), ...(h.medium ?? []), ...(h.niche ?? []), ...(h.local ?? [])].slice(0, 30));
       setBusy("Designing in Canva…");
       const d = await call("/api/canva/autofill", {
         data: { title: c.slides?.[0]?.title ?? topic, body: c.slides?.[0]?.body ?? "" },
