@@ -1,0 +1,52 @@
+"use client";
+import { useEffect, useState } from "react";
+import { api } from "./api";
+
+const services = [
+  { key: "openai", name: "OpenAI", what: "Captions, slide text, hashtags, ad copy", vars: "OPENAI_API_KEY" },
+  { key: "canva", name: "Canva", what: "Designs images from your brand template", vars: "CANVA_ACCESS_TOKEN, CANVA_BRAND_TEMPLATE_ID" },
+  { key: "instagram", name: "Instagram", what: "Publishes posts and carousels", vars: "IG_USER_ID, IG_ACCESS_TOKEN" },
+  { key: "metaAds", name: "Meta Ads", what: "Campaigns and ad reports (coming next)", vars: "META_AD_ACCOUNT_ID" },
+  { key: "supabase", name: "Supabase", what: "Saves drafts and scheduled posts", vars: "SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY" },
+  { key: "blob", name: "Vercel Blob", what: "Hosts images so Instagram can fetch them", vars: "BLOB_READ_WRITE_TOKEN" },
+  { key: "cron", name: "Scheduler", what: "Daily publishing at 9:00 AM IST", vars: "CRON_SECRET" },
+];
+
+export default function Settings() {
+  const [status, setStatus] = useState<Record<string, boolean> | null>(null);
+
+  useEffect(() => {
+    api("/api/status").then(setStatus).catch(() => setStatus({}));
+  }, []);
+
+  const connected = status ? services.filter((s) => status[s.key]).length : 0;
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Connections</h1>
+        <p>
+          Keys are stored safely in Vercel, never in the code. Add them in Vercel → your project → Settings → Environment Variables,
+          then redeploy.
+        </p>
+      </div>
+      <div className="card">
+        <h2>{status ? `${connected} of ${services.length} connected` : "Checking…"}</h2>
+        <div className="status-list">
+          {services.map((s) => (
+            <div className="status-item" key={s.key}>
+              <div>
+                <b>{s.name}</b>
+                <small>{s.what}</small>
+                <small style={{ fontFamily: "ui-monospace, monospace", fontSize: 11 }}>{s.vars}</small>
+              </div>
+              {status && (
+                <span className={`badge ${status[s.key] ? "ok" : "err"}`}>{status[s.key] ? "Connected" : "Not set"}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}

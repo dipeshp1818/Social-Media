@@ -1,8 +1,16 @@
-# Social Media Manager
+# Social Media
 
 AI-powered tool to create and publish Instagram posts and manage Meta Ads.
 
 **Flow:** topic → AI caption + hashtags (OpenAI) → design from Canva brand template → preview & edit → publish to Instagram (now or scheduled).
+
+## Screens
+- **Create post** – brief → AI caption, slide text, hashtags → Canva design → publish or schedule
+- **Calendar** – AI month plan; one click turns an idea into a post
+- **Posts** – drafts, scheduled and published
+- **Meta ads** – 3 ad copy variations for A/B tests
+- **Skills** – see and test every skill
+- **Connections** – which keys are set
 
 ## Stack
 - Next.js (App Router) on **Vercel**
