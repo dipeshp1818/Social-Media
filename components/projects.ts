@@ -30,22 +30,79 @@ export type Review = {
   nextSteps?: string[];
 };
 
+export type Idea = {
+  id: string;
+  title: string;
+  hook: string;
+  format: string;
+  pillar: string;
+  goal: string;
+  why?: string;
+  starred?: boolean;
+  createdAt: string;
+  reelScript?: any;
+  repurposed?: any;
+};
+
+export type Draft = { caption: string; slides: { title: string; body: string }[]; hashtags: string[]; altText?: string };
+
+export type CalItem = {
+  id: string;
+  date: string;
+  format: string;
+  topic: string;
+  goal: string;
+  pillar?: string;
+  ideaId?: string;
+  draft?: Draft;
+};
+
+export type CompetitorReport = {
+  you: any;
+  ownUsername: string | null;
+  rows: { platform: string; username: string; metrics: any; adLibraryUrl: string; reason: string | null }[];
+  insights: any;
+  live: boolean;
+  igConnected: boolean;
+  analysedAt: string;
+};
+
 export type Project = {
   id: string;
   name: string;
   brief: string;
   handles: Handle[];
+  competitors: Handle[];
   review: Review | null;
   reviewed_at: string | null;
+  competitor_report: CompetitorReport | null;
+  ideas: Idea[];
+  calendars: Record<string, CalItem[]>;
   created_at?: string;
 };
 
+export function normalize(p: Partial<Project> & { name: string }): Project {
+  return {
+    id: p.id ?? uid(),
+    name: p.name,
+    brief: p.brief ?? "",
+    handles: p.handles ?? [],
+    competitors: p.competitors ?? [],
+    review: p.review ?? null,
+    reviewed_at: p.reviewed_at ?? null,
+    competitor_report: p.competitor_report ?? null,
+    ideas: p.ideas ?? [],
+    calendars: p.calendars ?? {},
+    created_at: p.created_at ?? new Date().toISOString(),
+  };
+}
+
 const KEY = "social-media.projects";
-const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
 
 function readLocal(): Project[] {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || "[]");
+    return (JSON.parse(localStorage.getItem(KEY) || "[]") as Project[]).map(normalize);
   } catch {
     return [];
   }
@@ -82,7 +139,7 @@ export function useProjects() {
       const r = await fetch("/api/projects");
       if (r.status === 503) throw new Error("NO_DB");
       if (!r.ok) throw new Error((await r.json()).error);
-      setProjects(await r.json());
+      setProjects(((await r.json()) as Project[]).map(normalize));
       setMode("db");
     } catch {
       setProjects(readLocal());
@@ -96,27 +153,21 @@ export function useProjects() {
 
   const save = useCallback(
     async (p: Partial<Project> & { name: string }): Promise<Project> => {
-      const full: Project = {
-        id: p.id ?? uid(),
-        name: p.name,
-        brief: p.brief ?? "",
-        handles: p.handles ?? [],
-        review: p.review ?? null,
-        reviewed_at: p.reviewed_at ?? null,
-        created_at: p.created_at ?? new Date().toISOString(),
-      };
+      const full = normalize(p);
       if (mode === "db") {
         const r = await fetch("/api/projects", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(full),
         });
-        const saved = await r.json();
-        if (!r.ok) throw new Error(saved.error);
-        setProjects((list) => [...list.filter((x) => x.id !== saved.id), saved]);
+        const json = await r.json();
+        if (!r.ok) throw new Error(json.error);
+        const saved = normalize(json);
+        setProjects((list) => (list.some((x) => x.id === saved.id) ? list.map((x) => (x.id === saved.id ? saved : x)) : [...list, saved]));
         return saved;
       }
-      const list = [...readLocal().filter((x) => x.id !== full.id), full];
+      const cur = readLocal();
+      const list = cur.some((x) => x.id === full.id) ? cur.map((x) => (x.id === full.id ? full : x)) : [...cur, full];
       writeLocal(list);
       setProjects(list);
       return full;

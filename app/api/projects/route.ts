@@ -14,7 +14,7 @@ export async function GET() {
   return NextResponse.json(data);
 }
 
-// POST /api/projects -> create or update { id?, name, brief, handles, review, reviewed_at }
+// POST /api/projects -> create or update a whole project
 export async function POST(req: Request) {
   if (!configured()) return noDb();
   const b = await req.json();
@@ -23,8 +23,12 @@ export async function POST(req: Request) {
     name: b.name,
     brief: b.brief ?? "",
     handles: b.handles ?? [],
+    competitors: b.competitors ?? [],
     review: b.review ?? null,
     reviewed_at: b.reviewed_at ?? null,
+    competitor_report: b.competitor_report ?? null,
+    ideas: b.ideas ?? [],
+    calendars: b.calendars ?? {},
     updated_at: new Date().toISOString(),
   };
   const { data, error } = await getDb().from("projects").upsert(row).select().single();

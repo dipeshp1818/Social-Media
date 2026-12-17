@@ -2,7 +2,7 @@
 name: content-calendar
 description: Plans a month of Instagram post ideas with formats, dates and Indian festivals or special days.
 include: brand-voice
-output: { "posts": [{ "date": "YYYY-MM-DD", "format": "image|carousel|reel|story", "topic": "string", "goal": "awareness|engagement|sales" }] }
+output: { "posts": [{ "date": "YYYY-MM-DD", "format": "image|carousel|reel|story", "topic": "string", "goal": "awareness|engagement|sales", "pillar": "string", "ideaId": "string or empty" }] }
 ---
 
 # Content calendar
@@ -16,3 +16,6 @@ Plan posts for the month and number of posts per week the user gives (default: 4
 - No two posts in a row on the same topic.
 
 Reply only with JSON matching the output shape.
+- If the input includes `ideas` (from the idea bank), use them first and copy each one's `id` into `ideaId`. Fill the remaining slots with new topics (`ideaId` empty).
+- Use the project's content `pillars` when provided and rotate through them.
+- All dates must fall inside the requested month (format YYYY-MM-DD).

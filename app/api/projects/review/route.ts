@@ -9,7 +9,13 @@ type Handle = { platform: string; username: string };
 // POST /api/projects/review  body: { name, brief, handles: [{ platform, username }] }
 export async function POST(req: Request) {
   try {
-    const { name, brief, handles = [] } = (await req.json()) as { name: string; brief: string; handles: Handle[] };
+    const { name, brief, handles = [], competitors = [], competitorSummary } = (await req.json()) as {
+      name: string;
+      brief: string;
+      handles: Handle[];
+      competitors?: Handle[];
+      competitorSummary?: string;
+    };
     if (!brief?.trim() && !handles.length)
       return NextResponse.json({ error: "Add a brief or at least one handle first." }, { status: 400 });
 
@@ -31,6 +37,8 @@ export async function POST(req: Request) {
         ...h,
         profileData: profiles[h.username] ?? "not available — review from the brief only",
       })),
+      competitors: competitors.map((c) => `${c.platform}: @${c.username}`),
+      competitorFindings: competitorSummary ?? "no competitor analysis yet",
     });
 
     return NextResponse.json({

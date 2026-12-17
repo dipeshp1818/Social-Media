@@ -25,6 +25,12 @@ create table if not exists posts (
   created_at timestamptz default now()
 );
 
+-- Added for competitors, idea bank and saved calendars (safe to run again):
+alter table projects add column if not exists competitors jsonb default '[]';
+alter table projects add column if not exists competitor_report jsonb;
+alter table projects add column if not exists ideas jsonb default '[]';
+alter table projects add column if not exists calendars jsonb default '{}';
+
 -- If you created `posts` earlier without project_id:
 alter table posts add column if not exists project_id uuid references projects(id) on delete set null;
 

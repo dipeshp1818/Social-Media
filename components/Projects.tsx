@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import { cleanHandle, Handle, PLATFORMS, Project, Review } from "./projects";
+import { cleanHandle, CompetitorReport, Handle, PLATFORMS, Project, Review, uid } from "./projects";
 
 type Store = {
   projects: Project[];
@@ -29,6 +29,8 @@ export default function Projects({ store, onUse }: { store: Store; onUse: (id: s
   const [draft, setDraft] = useState<Project | null>(null);
   const [platform, setPlatform] = useState("instagram");
   const [handleInput, setHandleInput] = useState("");
+  const [compPlatform, setCompPlatform] = useState("instagram");
+  const [compInput, setCompInput] = useState("");
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ kind: "ok" | "err" | "info"; text: string } | null>(null);
   const [fetched, setFetched] = useState<string[]>([]);
@@ -53,23 +55,36 @@ export default function Projects({ store, onUse }: { store: Store; onUse: (id: s
     setSelId(p.id);
   }
 
-  function addHandle() {
+  function addTo(field: "handles" | "competitors") {
     if (!draft) return;
-    const username = cleanHandle(handleInput);
+    const raw = field === "handles" ? handleInput : compInput;
+    const plat = field === "handles" ? platform : compPlatform;
+    const username = cleanHandle(raw);
     if (!username) return;
-    if (draft.handles.some((h) => h.platform === platform && h.username.toLowerCase() === username.toLowerCase())) {
+    if (draft[field].some((h) => h.platform === plat && h.username.toLowerCase() === username.toLowerCase())) {
       setMsg({ kind: "info", text: "That handle is already added." });
       return;
     }
-    setDraft({ ...draft, handles: [...draft.handles, { id: newHandleId(), platform, username }] });
-    setHandleInput("");
+    setDraft({ ...draft, [field]: [...draft[field], { id: newHandleId(), platform: plat, username }] });
+    field === "handles" ? setHandleInput("") : setCompInput("");
   }
+  const addHandle = () => addTo("handles");
+
+  /** Latest saved project + the fields edited in this form (so ideas/calendars saved elsewhere are kept). */
+  const merged = (extra: Partial<Project> = {}): Project => ({
+    ...(selected as Project),
+    name: draft!.name,
+    brief: draft!.brief,
+    handles: draft!.handles,
+    competitors: draft!.competitors,
+    ...extra,
+  });
 
   async function saveDraft(silent = false) {
     if (!draft) return null;
     setBusy("save");
     try {
-      const p = await save(draft);
+      const p = await save(merged());
       if (!silent) setMsg({ kind: "ok", text: "Project saved." });
       return p;
     } catch (e: any) {
@@ -89,14 +104,46 @@ export default function Projects({ store, onUse }: { store: Store; onUse: (id: s
         name: draft.name,
         brief: draft.brief,
         handles: draft.handles.map(({ platform, username }) => ({ platform, username })),
+        competitors: draft.competitors.map(({ platform, username }) => ({ platform, username })),
+        competitorSummary: selected?.competitor_report?.insights?.summary,
       });
-      await save({ ...draft, review: r.review, reviewed_at: r.reviewedAt });
+      await save(merged({ review: r.review, reviewed_at: r.reviewedAt }));
       setFetched(r.fetched);
       setMsg({ kind: "ok", text: "Review ready." });
     } catch (e: any) {
       setMsg({ kind: "err", text: e.message });
     }
     setBusy("");
+  }
+
+  async function analyse() {
+    if (!draft) return;
+    setBusy("competitors");
+    setMsg(null);
+    try {
+      const r = await api<CompetitorReport>("/api/projects/competitors", {
+        name: draft.name,
+        brief: draft.brief,
+        handles: draft.handles.map(({ platform, username }) => ({ platform, username })),
+        competitors: draft.competitors.map(({ platform, username }) => ({ platform, username })),
+      });
+      await save(merged({ competitor_report: r }));
+      setMsg({ kind: "ok", text: r.live ? "Competitor analysis ready." : "Analysis ready — based on your brief only, because no public profile data could be read." });
+    } catch (e: any) {
+      setMsg({ kind: "err", text: e.message });
+    }
+    setBusy("");
+  }
+
+  async function seedsToIdeas(seeds: string[]) {
+    if (!selected) return;
+    const now = new Date().toISOString();
+    const existing = new Set(selected.ideas.map((i) => i.title.toLowerCase()));
+    const add = seeds
+      .filter((t) => !existing.has(t.toLowerCase()))
+      .map((t) => ({ id: uid(), title: t, hook: "", format: "carousel", pillar: "Competitor gap", goal: "engagement", createdAt: now }));
+    await save({ ...selected, ideas: [...add, ...selected.ideas] });
+    setMsg({ kind: "ok", text: `Added ${add.length} idea${add.length === 1 ? "" : "s"} to the idea bank.` });
   }
 
   async function del() {
@@ -227,6 +274,51 @@ export default function Projects({ store, onUse }: { store: Store; onUse: (id: s
               {busy === "review" && <p className="muted" style={{ fontSize: 13 }}>Reviewing the brief and handles… this takes about 10–20 seconds.</p>}
             </div>
 
+            <div className="card">
+              <h2>Competitors</h2>
+              <p className="muted" style={{ fontSize: 13, marginTop: -6 }}>
+                Add 2–5 competitors. Instagram Business/Creator profiles are read automatically (followers, posting rate, formats, engagement) once your Instagram is connected.
+              </p>
+              <div style={{ display: "grid", gap: 8, marginBottom: 12 }}>
+                {draft.competitors.map((h) => (
+                  <div className="status-item" key={h.id} style={{ padding: "8px 12px" }}>
+                    <div>
+                      <span className="badge" style={{ marginRight: 8 }}>{platformLabel(h.platform)}</span>
+                      <a href={platformUrl(h.platform, h.username)} target="_blank" rel="noreferrer">@{h.username}</a>
+                    </div>
+                    <button
+                      className="btn"
+                      style={{ padding: "4px 10px", fontSize: 13 }}
+                      onClick={() => setDraft({ ...draft, competitors: draft.competitors.filter((x) => x.id !== h.id) })}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="row" style={{ alignItems: "center" }}>
+                <select className="select" style={{ flex: "0 0 150px" }} value={compPlatform} onChange={(e) => setCompPlatform(e.target.value)}>
+                  {PLATFORMS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                </select>
+                <input
+                  className="input"
+                  placeholder="Competitor @username or link"
+                  value={compInput}
+                  onChange={(e) => setCompInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && addTo("competitors")}
+                />
+                <button className="btn" style={{ flex: "0 0 auto" }} onClick={() => addTo("competitors")} disabled={!compInput.trim()}>Add</button>
+              </div>
+              <div className="actions" style={{ marginTop: 14 }}>
+                <button className="btn primary" onClick={analyse} disabled={!!busy || !draft.competitors.length}>
+                  {spin("competitors")} 🏁 {selected?.competitor_report ? "Analyse again" : "Analyse competitors"}
+                </button>
+                {dirty && <span className="muted" style={{ fontSize: 12, alignSelf: "center" }}>Unsaved changes are included in the analysis.</span>}
+              </div>
+            </div>
+
+            {selected?.competitor_report && <CompetitorView r={selected.competitor_report} onSeeds={seedsToIdeas} />}
+
             {rv && (
               <ReviewView
                 rv={rv}
@@ -248,7 +340,7 @@ export default function Projects({ store, onUse }: { store: Store; onUse: (id: s
 
 function stripReview(p: Project | null) {
   if (!p) return null;
-  return { name: p.name, brief: p.brief, handles: p.handles };
+  return { name: p.name, brief: p.brief, handles: p.handles, competitors: p.competitors };
 }
 
 function ScoreRing({ value }: { value: number }) {
@@ -367,5 +459,89 @@ function ReviewView({ rv, at, fetched, onUseBrief }: { rv: Review; at?: string |
         </div>
       )}
     </>
+  );
+}
+
+
+const fmt = (n: number | null | undefined) =>
+  n == null ? "—" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n);
+
+function MetricRow({ label, m, you, link, reason }: { label: string; m: any; you?: boolean; link?: string; reason?: string | null }) {
+  return (
+    <tr style={you ? { background: "#fbf3f7" } : undefined}>
+      <td>
+        <b>{label}</b>
+        {you && <span className="badge" style={{ marginLeft: 6 }}>you</span>}
+        {!m && reason && <div className="muted" style={{ fontSize: 12 }}>{reason}</div>}
+      </td>
+      <td>{fmt(m?.followers)}</td>
+      <td>{m?.postsPerWeek ?? "—"}</td>
+      <td>{m?.engagementRate != null ? m.engagementRate + "%" : "—"}</td>
+      <td>{m ? fmt(m.avgLikes) + " / " + fmt(m.avgComments) : "—"}</td>
+      <td style={{ whiteSpace: "nowrap" }}>{m ? `${m.formatMix.reel}% · ${m.formatMix.carousel}% · ${m.formatMix.image}%` : "—"}</td>
+      <td>{link ? <a href={link} target="_blank" rel="noreferrer">Ads ↗</a> : ""}</td>
+    </tr>
+  );
+}
+
+function CompetitorView({ r, onSeeds }: { r: CompetitorReport; onSeeds: (s: string[]) => void }) {
+  const ins = r.insights ?? {};
+  return (
+    <div className="card">
+      <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+        <h2 style={{ margin: 0 }}>Competitor analysis</h2>
+        <span className="muted" style={{ fontSize: 12 }}>{new Date(r.analysedAt).toLocaleString("en-IN")}</span>
+      </div>
+      {!r.live && (
+        <div className="notice info" style={{ marginTop: 10 }}>
+          {r.igConnected
+            ? "No public profile data could be read, so this analysis is based on your brief only."
+            : "Live numbers need your Instagram Business account connected (Connections). For now this is based on your brief only."}
+        </div>
+      )}
+      <div style={{ overflowX: "auto", marginTop: 10 }}>
+        <table className="table">
+          <thead>
+            <tr><th>Account</th><th>Followers</th><th>Posts/wk</th><th>Engagement</th><th>Avg likes / comments</th><th>Reel · Carousel · Image</th><th /></tr>
+          </thead>
+          <tbody>
+            {r.ownUsername && <MetricRow label={"@" + r.ownUsername} m={r.you} you />}
+            {r.rows.map((row) => (
+              <MetricRow key={row.platform + row.username} label={"@" + row.username} m={row.metrics} link={row.adLibraryUrl} reason={row.reason} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {ins.summary && <p style={{ marginBottom: 4 }}>{ins.summary}</p>}
+      {ins.positioning && <p className="muted" style={{ marginTop: 0 }}><b>Positioning:</b> {ins.positioning}</p>}
+      <div className="row">
+        <List title="What works for them" items={ins.whatWorks} tone="ok" />
+        <List title="Your opportunities" items={ins.opportunities} tone="ok" />
+      </div>
+      <div className="row">
+        <List title="Borrow" items={ins.borrow} />
+        <List title="Avoid" items={ins.avoid} tone="err" />
+      </div>
+      {!!ins.competitors?.length && (
+        <>
+          <div className="chip-group-label">Per competitor</div>
+          <div style={{ display: "grid", gap: 6 }}>
+            {ins.competitors.map((c: any) => (
+              <div key={c.username} style={{ fontSize: 14 }}>
+                <b>@{c.username}:</b> {c.takeaway}
+                {c.bestPost && <div className="muted" style={{ fontSize: 13 }}>Best post: “{c.bestPost}”</div>}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {!!ins.ideaSeeds?.length && (
+        <>
+          <div className="chip-group-label">Ideas from this analysis</div>
+          <ul className="review-list">{ins.ideaSeeds.map((s: string, i: number) => <li key={i}>{s}</li>)}</ul>
+          <button className="btn" style={{ marginTop: 10 }} onClick={() => onSeeds(ins.ideaSeeds)}>💡 Add these to the idea bank</button>
+        </>
+      )}
+    </div>
   );
 }

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Projects from "@/components/Projects";
 import CreatePost from "@/components/CreatePost";
 import Calendar from "@/components/Calendar";
+import Ideas, { PostSeed } from "@/components/Ideas";
 import AdCopy from "@/components/AdCopy";
 import Skills from "@/components/Skills";
 import Posts from "@/components/Posts";
@@ -11,6 +12,7 @@ import { useProjects } from "@/components/projects";
 
 const tabs = [
   { id: "projects", label: "Projects", icon: "📁" },
+  { id: "ideas", label: "Ideas", icon: "💡" },
   { id: "create", label: "Create post", icon: "✨" },
   { id: "calendar", label: "Calendar", icon: "📅" },
   { id: "posts", label: "Posts", icon: "🗂️" },
@@ -24,7 +26,7 @@ type Tab = (typeof tabs)[number]["id"];
 export default function Home() {
   const store = useProjects();
   const [tab, setTab] = useState<Tab>("projects");
-  const [seedTopic, setSeedTopic] = useState("");
+  const [seed, setSeed] = useState<PostSeed | null>(null);
   const [projectId, setProjectId] = useState("");
 
   // Default to the first project once projects load.
@@ -34,6 +36,10 @@ export default function Home() {
   }, [store.projects, projectId]);
 
   const pick = { projects: store.projects, projectId, onProjectChange: setProjectId };
+  const openInCreate = (s: Omit<PostSeed, "nonce">) => {
+    setSeed({ ...s, nonce: Date.now() });
+    setTab("create");
+  };
 
   return (
     <div className="app">
@@ -62,17 +68,10 @@ export default function Home() {
         )}
         {/* Create stays mounted so a draft isn't lost when switching tabs */}
         <div style={{ display: tab === "create" ? "block" : "none" }}>
-          <CreatePost initialTopic={seedTopic} {...pick} />
+          <CreatePost seed={seed} {...pick} />
         </div>
-        {tab === "calendar" && (
-          <Calendar
-            {...pick}
-            onCreate={(topic) => {
-              setSeedTopic(topic);
-              setTab("create");
-            }}
-          />
-        )}
+        {tab === "ideas" && <Ideas {...pick} save={store.save} onCreatePost={openInCreate} />}
+        {tab === "calendar" && <Calendar {...pick} save={store.save} onCreatePost={openInCreate} />}
         {tab === "posts" && <Posts />}
         {tab === "ads" && <AdCopy {...pick} />}
         {tab === "skills" && <Skills />}

@@ -3,18 +3,20 @@ import { useEffect, useMemo, useState } from "react";
 import { api, Hashtags, Slide } from "./api";
 import ProjectPicker from "./ProjectPicker";
 import { Project, projectContext } from "./projects";
+import type { PostSeed } from "./Ideas";
+import { designUrl, THEMES } from "@/lib/themes";
 
 type Props = {
-  initialTopic?: string;
+  seed?: PostSeed | null;
   projects: Project[];
   projectId: string;
   onProjectChange: (id: string) => void;
 };
 
-export default function CreatePost({ initialTopic = "", projects, projectId, onProjectChange }: Props) {
+export default function CreatePost({ seed, projects, projectId, onProjectChange }: Props) {
   const project = projects.find((p) => p.id === projectId) ?? null;
   const ctx = projectContext(project);
-  const [topic, setTopic] = useState(initialTopic);
+  const [topic, setTopic] = useState(seed?.topic ?? "");
   const [format, setFormat] = useState<"single" | "carousel">("carousel");
   const [slideCount, setSlideCount] = useState(6);
   const [language, setLanguage] = useState("English");
@@ -24,15 +26,33 @@ export default function CreatePost({ initialTopic = "", projects, projectId, onP
   const [slides, setSlides] = useState<Slide[]>([]);
   const [tags, setTags] = useState<Hashtags>({});
   const [off, setOff] = useState<Set<string>>(new Set());
-  const [images, setImages] = useState<string[]>([]);
+  const [canvaImages, setCanvaImages] = useState<string[]>([]);
+  const [designMode, setDesignMode] = useState<"none" | "free" | "canva">("none");
+  const [theme, setTheme] = useState("brand");
   const [when, setWhen] = useState("");
 
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ kind: "ok" | "err" | "info"; text: string } | null>(null);
 
+  // Load an idea or calendar draft sent from another screen.
   useEffect(() => {
-    if (initialTopic) setTopic(initialTopic);
-  }, [initialTopic]);
+    if (!seed) return;
+    setTopic(seed.topic);
+    setFormat(seed.format === "carousel" ? "carousel" : "single");
+    setDesignMode("none");
+    setCanvaImages([]);
+    setMsg(null);
+    if (seed.draft) {
+      setCaption(seed.draft.caption);
+      setSlides(seed.draft.slides.length ? seed.draft.slides : [{ title: seed.topic, body: "" }]);
+      setTags({ broad: seed.draft.hashtags });
+      setOff(new Set());
+    } else {
+      setCaption("");
+      setSlides([]);
+      setTags({});
+    }
+  }, [seed?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeTags = useMemo(
     () =>
@@ -66,8 +86,27 @@ export default function CreatePost({ initialTopic = "", projects, projectId, onP
       setSlides((s.slides ?? []).slice(0, n));
       setTags(h);
       setOff(new Set());
-      setImages([]);
+      setCanvaImages([]);
+      setDesignMode("none");
     });
+
+  const igHandle = project?.handles.find((h) => h.platform === "instagram")?.username ?? "";
+  const images =
+    designMode === "free" ? slides.map((s, i) => designUrl(s, i, slides.length, theme, igHandle)) : designMode === "canva" ? canvaImages : [];
+
+  /** Free designs are drawn on demand; before publishing they're uploaded so Instagram can fetch them. */
+  async function ensurePublic(): Promise<string[]> {
+    if (designMode !== "free") return canvaImages;
+    const r = await api("/api/design/publish", { slides, theme, handle: igHandle });
+    setCanvaImages(r.urls);
+    setDesignMode("canva");
+    return r.urls;
+  }
+
+  const designFree = () => {
+    setDesignMode("free");
+    setMsg({ kind: "ok", text: "Designed for free. Edit the slide text or theme and the images update." });
+  };
 
   const design = () =>
     run("design", async () => {
@@ -76,25 +115,28 @@ export default function CreatePost({ initialTopic = "", projects, projectId, onP
         const d = await api("/api/canva/autofill", { data: { title: sl.title, body: sl.body } });
         urls.push(...d.urls);
       }
-      setImages(urls);
+      setCanvaImages(urls);
+      setDesignMode("canva");
       setMsg({ kind: "ok", text: `Designed ${urls.length} image${urls.length === 1 ? "" : "s"} in Canva.` });
     });
 
   const publish = () =>
     run("publish", async () => {
       if (!confirm("Publish this post to Instagram now?")) return;
-      const r = await api("/api/instagram/publish", { imageUrls: images, caption, hashtags: activeTags });
+      const urls = await ensurePublic();
+      const r = await api("/api/instagram/publish", { imageUrls: urls, caption, hashtags: activeTags });
       setMsg({ kind: "ok", text: `Published to Instagram (media ID ${r.id}).` });
     });
 
   const save = (scheduled: boolean) =>
     run(scheduled ? "schedule" : "draft", async () => {
+      const urls = images.length ? await ensurePublic() : [];
       await api("/api/posts", {
         project_id: project && /^[0-9a-f-]{36}$/i.test(project.id) ? project.id : null,
         topic,
         caption,
         hashtags: activeTags,
-        image_urls: images,
+        image_urls: urls,
         scheduled_at: scheduled && when ? new Date(when).toISOString() : null,
       });
       setMsg({
@@ -178,9 +220,26 @@ export default function CreatePost({ initialTopic = "", projects, projectId, onP
           {hasContent && (
             <div className="card">
               <h2>3. Publish</h2>
+              <div className="field">
+                <label>Design theme</label>
+                <div className="swatches">
+                  {Object.entries(THEMES).map(([id, t]) => (
+                    <button
+                      key={id}
+                      title={t.label}
+                      className={`swatch ${theme === id ? "on" : ""}`}
+                      style={{ background: t.bg }}
+                      onClick={() => setTheme(id)}
+                    />
+                  ))}
+                </div>
+              </div>
               <div className="actions" style={{ marginTop: 0, marginBottom: 14 }}>
-                <button className="btn block" disabled={!!busy || !slides.length} onClick={design}>
-                  {spin("design")} 🎨 Design in Canva
+                <button className="btn" style={{ flex: 1 }} disabled={!!busy || !slides.length} onClick={designFree}>
+                  🖌️ Design (free)
+                </button>
+                <button className="btn" style={{ flex: 1 }} disabled={!!busy || !slides.length} onClick={design}>
+                  {spin("design")} 🎨 Canva
                 </button>
               </div>
               <button className="btn primary block" disabled={!!busy || !images.length} onClick={publish}>
