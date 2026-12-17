@@ -24,5 +24,6 @@ export async function POST(req: Request) {
     theme: b.theme ?? "brand",
     handle: String(b.handle ?? "").slice(0, 40),
     bg: typeof b.bg === "string" && b.bg.startsWith("data:image/") ? b.bg : undefined,
+    layout: b.layout === "split" ? "split" : "overlay",
   });
 }

@@ -6,6 +6,7 @@ import { Project, projectContext } from "./projects";
 import type { PostSeed } from "./Ideas";
 import { designUrl, THEMES } from "@/lib/themes";
 import { pickImageFile, toSquareJpeg } from "./photo";
+import { photoPrompt } from "@/lib/prompts";
 
 type Props = {
   seed?: PostSeed | null;
@@ -32,6 +33,7 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
   const [theme, setTheme] = useState("brand");
   const [photos, setPhotos] = useState<(string | undefined)[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<Record<number, string>>({});
+  const [layout, setLayout] = useState<"split" | "overlay">("split");
   const [when, setWhen] = useState("");
 
   const [busy, setBusy] = useState("");
@@ -116,7 +118,7 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
           const r = await fetch("/api/design", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...sl, n: i + 1, total: slides.length, theme, handle: igHandle, bg: photos[i] }),
+            body: JSON.stringify({ ...sl, n: i + 1, total: slides.length, theme, handle: igHandle, bg: photos[i], layout }),
           });
           if (r.ok) next[i] = URL.createObjectURL(await r.blob());
         })
@@ -127,7 +129,7 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [designMode, slides, photos, theme, igHandle]);
+  }, [designMode, slides, photos, theme, igHandle, layout]);
 
   async function setPhoto(i: number, dataUrl: string | undefined) {
     const next = [...photos];
@@ -147,6 +149,20 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
     }
   }
 
+  async function copyPrompt(i: number) {
+    const text = photoPrompt({ topic, slideTitle: slides[i]?.title, brief: project?.brief });
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      /* clipboard blocked */
+    }
+    window.open("https://gemini.google.com/app", "_blank", "noopener");
+    setMsg({
+      kind: "info",
+      text: `Image prompt for slide ${i + 1} copied. Paste it in Gemini (opened in a new tab), download the image, then click 📷 Photo under slide ${i + 1}.`,
+    });
+  }
+
   const aiPhoto = (i: number) =>
     run("ai" + i, async () => {
       const r = await api("/api/image/generate", { topic, slideTitle: slides[i]?.title, brief: project?.brief });
@@ -160,6 +176,7 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
     const r = await api("/api/design/publish", {
       slides: slides.map((sl, i) => ({ ...sl, bg: photos[i] })),
       theme,
+      layout,
       handle: igHandle,
     });
     setCanvaImages(r.urls);
@@ -298,6 +315,15 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
                   ))}
                 </div>
               </div>
+              {photos.some(Boolean) && (
+                <div className="field">
+                  <label>Photo layout</label>
+                  <div className="seg">
+                    <button className={layout === "split" ? "on" : ""} onClick={() => setLayout("split")}>Photo + colour band</button>
+                    <button className={layout === "overlay" ? "on" : ""} onClick={() => setLayout("overlay")}>Full photo</button>
+                  </div>
+                </div>
+              )}
               <div className="actions" style={{ marginTop: 0, marginBottom: 14 }}>
                 <button className="btn" style={{ flex: 1 }} disabled={!!busy || !slides.length} onClick={designFree}>
                   🖌️ Design (free)
@@ -357,6 +383,11 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
               <div className="card">
                 <h2>2. Review & edit</h2>
                 <div className="chip-group-label">{format === "single" ? "Image" : `Slides (${slides.length})`}</div>
+                {!photos.some(Boolean) && (
+                  <div className="notice info" style={{ fontSize: 13 }}>
+                    Tip: posts with a real photo look far better. Click <b>📋 Prompt</b> to get a free image from Gemini, then <b>📷 Photo</b> to add it.
+                  </div>
+                )}
                 <div className="slides">
                   {slides.map((sl, i) => (
                     <div key={i} className="slide-edit">
@@ -389,8 +420,11 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
                         <button className="btn sm" onClick={() => uploadPhoto(i)} disabled={!!busy} title="Upload your own photo (free)">
                           📷 Photo
                         </button>
+                        <button className="btn sm" onClick={() => copyPrompt(i)} title="Copy a ready-made image prompt and open Gemini (free)">
+                          📋 Prompt
+                        </button>
                         <button className="btn sm" onClick={() => aiPhoto(i)} disabled={!!busy} title="Generate with Gemini (Nano Banana) — needs billing on">
-                          {busy === "ai" + i ? <span className="spinner" /> : "🍌"} AI
+                          {busy === "ai" + i ? <span className="spinner" /> : "🍌"}
                         </button>
                         {photos[i] && (
                           <button className="btn sm" onClick={() => setPhoto(i, undefined)} title="Remove photo">✕</button>

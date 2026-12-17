@@ -21,12 +21,36 @@ function loadFonts() {
   return fontsP;
 }
 
-export type RenderInput = { title: string; body?: string; n: number; total: number; theme: string; handle?: string; bg?: string };
+export type RenderInput = {
+  title: string;
+  body?: string;
+  n: number;
+  total: number;
+  theme: string;
+  handle?: string;
+  bg?: string;
+  layout?: "overlay" | "split";
+};
+
+/** Images should carry a headline, not an article: keep the first sentence(s) up to ~120 characters. */
+function shortBody(body: string, max = 120) {
+  const b = body.trim();
+  if (b.length <= max) return b;
+  const sentences = b.match(/[^.!?]+[.!?]+/g) ?? [];
+  let out = "";
+  for (const sen of sentences) {
+    if ((out + sen).trim().length > max) break;
+    out += sen;
+  }
+  if (out.trim()) return out.trim();
+  return b.slice(0, max).replace(/\s+\S*$/, "") + "…";
+}
 
 /** Draws one 1080×1080 post image. Free, no external service. */
 export async function renderSlide(input: RenderInput) {
-  if (input.bg) return renderPhotoSlide(input);
-  const { title, body = "", n, total, theme, handle } = input;
+  if (input.bg) return input.layout === "split" ? renderSplitSlide(input) : renderPhotoSlide(input);
+  const { title, n, total, theme, handle } = input;
+  const body = shortBody(input.body ?? "");
   const t = THEMES[(theme as ThemeId) in THEMES ? (theme as ThemeId) : "brand"];
   const cover = n === 1;
   const len = title.length;
@@ -69,7 +93,8 @@ export async function renderSlide(input: RenderInput) {
 }
 
 /** Photo layout: full-bleed photo, dark fade at the bottom, headline on top. */
-async function renderPhotoSlide({ title, body = "", n, total, theme, handle, bg }: RenderInput) {
+async function renderPhotoSlide({ title, body: rawBody = "", n, total, theme, handle, bg }: RenderInput) {
+  const body = shortBody(rawBody, 110);
   const t = THEMES[(theme as ThemeId) in THEMES ? (theme as ThemeId) : "brand"];
   const len = title.length;
   const titleSize = len > 60 ? 62 : len > 35 ? 74 : 88;
@@ -101,6 +126,39 @@ async function renderPhotoSlide({ title, body = "", n, total, theme, handle, bg 
             <div style={{ display: "flex", justifyContent: "flex-end", fontSize: 28, fontWeight: 800, color: t.accent }}>
               {total > 1 && n < total ? "Swipe for more" : total > 1 ? "Save this post" : ""}
             </div>
+          </div>
+        </div>
+      </div>
+    ),
+    { width: 1080, height: 1080, fonts: await loadFonts() }
+  );
+}
+
+/** Split layout: photo on top, headline in a solid brand-colour band below. Best for food and products. */
+async function renderSplitSlide({ title, body: rawBody = "", n, total, theme, handle, bg }: RenderInput) {
+  const body = shortBody(rawBody, 100);
+  const t = THEMES[(theme as ThemeId) in THEMES ? (theme as ThemeId) : "brand"];
+  const len = title.length;
+  const titleSize = len > 55 ? 50 : len > 32 ? 58 : 68;
+  const photoH = body ? 650 : 720;
+  return new ImageResponse(
+    (
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", fontFamily: "Poppins, 'Noto Devanagari'", background: t.bg }}>
+        <div style={{ display: "flex", position: "relative", width: 1080, height: photoH, overflow: "hidden", flexShrink: 0 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={bg} width={1080} height={1080} style={{ position: "absolute", top: (photoH - 1080) / 2, left: 0, width: 1080, height: 1080, objectFit: "cover" }} />
+          {total > 1 ? (
+            <div style={{ position: "absolute", top: 36, right: 40, display: "flex", padding: "8px 18px", borderRadius: 40, background: "rgba(0,0,0,0.45)", color: "#fff", fontSize: 26 }}>
+              {`${n}/${total}`}
+            </div>
+          ) : null}
+        </div>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "36px 70px", color: t.text, gap: 14 }}>
+          <div style={{ fontSize: titleSize, fontWeight: 800, lineHeight: 1.1, letterSpacing: -1 }}>{title}</div>
+          {body ? <div style={{ fontSize: 30, lineHeight: 1.35, color: t.sub }}>{body}</div> : null}
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 26, marginTop: 6 }}>
+            <span style={{ color: t.sub }}>{handle ? `@${handle}` : ""}</span>
+            <span style={{ color: t.accent, fontWeight: 800 }}>{total > 1 && n < total ? "Swipe for more" : total > 1 ? "Save this post" : ""}</span>
           </div>
         </div>
       </div>

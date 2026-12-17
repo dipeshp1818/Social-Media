@@ -194,5 +194,5 @@ a:hover { text-decoration: underline; }
 .slide-edit { display: flex; flex-direction: column; gap: 6px; }
 .input.sm, .textarea.sm { padding: 5px 8px; font-size: 13px; }
 .textarea.sm { min-height: 54px; }
-.slide-tools { display: flex; gap: 4px; }
+.slide-tools { display: flex; gap: 4px; flex-wrap: wrap; }
 .slide-tools .btn { flex: 1; padding: 4px 6px; }
