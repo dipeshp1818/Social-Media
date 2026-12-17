@@ -1,0 +1,38 @@
+# Social Media Manager
+
+AI-powered tool to create and publish Instagram posts and manage Meta Ads.
+
+**Flow:** topic → AI caption + hashtags (OpenAI) → design from Canva brand template → preview & edit → publish to Instagram (now or scheduled).
+
+## Stack
+- Next.js (App Router) on **Vercel**
+- **OpenAI API** – captions, carousel text, hashtag ideas
+- **Canva Connect API** – autofill brand templates, export PNG
+- **Instagram Graph API** – publish single images & carousels (2–10 slides)
+- **Supabase** – posts & schedule
+- **Vercel Blob** – public image hosting (Instagram needs public URLs)
+- **Vercel Cron** – hourly scheduled publishing
+
+## Setup
+1. `npm install`
+2. Copy `.env.example` to `.env.local` and fill in keys (never commit them).
+3. Create the `posts` table (SQL in `lib/db.ts`).
+4. In Canva, make a brand template with data fields labelled `title` and `body`.
+5. `npm run dev`
+
+## Deploy
+Import this repo in Vercel, add the same environment variables, and deploy.
+
+## Requirements / notes
+- OpenAI **API** key (billed separately from a ChatGPT subscription).
+- Instagram **Business or Creator** account linked to a Facebook Page; Meta app with `instagram_content_publish` permission.
+- Canva Autofill needs a plan with brand templates/autofill.
+- Instagram limits API publishing per account per 24h; hashtag search is limited to 30 unique tags per 7 days.
+
+## Roadmap
+- [ ] Content calendar & scheduling UI
+- [ ] Brand kit (tone, colours, banned words)
+- [ ] Post analytics & learning loop
+- [ ] Meta Ads: boost posts, campaign reports, budget alerts
+- [ ] Hindi / Hinglish captions
+- [ ] Approval flow for team/clients
