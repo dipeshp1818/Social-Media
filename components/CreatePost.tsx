@@ -51,6 +51,7 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
       setSlides(seed.draft.slides.length ? seed.draft.slides : [{ title: seed.topic, body: "" }]);
       setTags({ broad: seed.draft.hashtags });
       setOff(new Set());
+      setDesignMode("free");
     } else {
       setCaption("");
       setSlides([]);
@@ -92,7 +93,7 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
       setOff(new Set());
       setCanvaImages([]);
       setPhotos([]);
-      setDesignMode("none");
+      setDesignMode("free"); // show real designed images straight away
     });
 
   const igHandle = project?.handles.find((h) => h.platform === "instagram")?.username ?? "";
@@ -305,6 +306,24 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
                   {spin("design")} 🎨 Canva
                 </button>
               </div>
+              {images.length > 0 && (
+                <button
+                  className="btn block"
+                  style={{ marginBottom: 14 }}
+                  onClick={() =>
+                    images.forEach((u, i) =>
+                      setTimeout(() => {
+                        const a = document.createElement("a");
+                        a.href = u;
+                        a.download = `${(topic || "post").slice(0, 30).replace(/[^\w-]+/g, "_")}-${i + 1}.png`;
+                        a.click();
+                      }, i * 400)
+                    )
+                  }
+                >
+                  ⬇ Download all images
+                </button>
+              )}
               <button className="btn primary block" disabled={!!busy || !images.length} onClick={publish}>
                 {spin("publish")} Publish to Instagram now
               </button>
@@ -375,6 +394,9 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
                         </button>
                         {photos[i] && (
                           <button className="btn sm" onClick={() => setPhoto(i, undefined)} title="Remove photo">✕</button>
+                        )}
+                        {images[i] && (
+                          <a className="btn sm" href={images[i]} download={`slide-${i + 1}.png`} title="Download this image">⬇</a>
                         )}
                       </div>
                     </div>
