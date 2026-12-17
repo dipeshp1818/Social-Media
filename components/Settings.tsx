@@ -15,6 +15,18 @@ const services = [
 
 export default function Settings() {
   const [status, setStatus] = useState<Record<string, boolean> | null>(null);
+  const [test, setTest] = useState<{ busy?: boolean; ok?: boolean; text?: string }>({});
+
+  async function testAI() {
+    setTest({ busy: true });
+    try {
+      const r = await fetch("/api/status?test=ai");
+      const j = await r.json();
+      setTest(j.ok ? { ok: true, text: `Working ✓ — ${j.provider} (${j.model}) answered in ${(j.ms / 1000).toFixed(1)}s` } : { ok: false, text: j.error });
+    } catch (e: any) {
+      setTest({ ok: false, text: e.message });
+    }
+  }
 
   useEffect(() => {
     api("/api/status").then(setStatus).catch(() => setStatus({}));
@@ -33,6 +45,7 @@ export default function Settings() {
       </div>
       <div className="card">
         <h2>{status ? `${connected} of ${services.length} connected` : "Checking…"}</h2>
+        {test.text && <div className={`notice ${test.ok ? "ok" : "err"}`}>{test.text}</div>}
         <div className="status-list">
           {services.map((s) => (
             <div className="status-item" key={s.key}>
@@ -41,9 +54,16 @@ export default function Settings() {
                 <small>{s.what}</small>
                 <small style={{ fontFamily: "ui-monospace, monospace", fontSize: 11 }}>{s.vars}</small>
               </div>
-              {status && (
-                <span className={`badge ${status[s.key] ? "ok" : "err"}`}>{status[s.key] ? "Connected" : "Not set"}</span>
-              )}
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                {(s.key === "gemini" || s.key === "openai") && status?.[s.key] && (
+                  <button className="btn sm" onClick={testAI} disabled={test.busy}>
+                    {test.busy && <span className="spinner" />} Test
+                  </button>
+                )}
+                {status && (
+                  <span className={`badge ${status[s.key] ? "ok" : "err"}`}>{status[s.key] ? "Connected" : "Not set"}</span>
+                )}
+              </div>
             </div>
           ))}
         </div>
