@@ -16,8 +16,9 @@ export async function POST(req: Request) {
     const { slides = [], theme = "brand", handle = "" } = await req.json();
     const stamp = Date.now();
     const urls: string[] = [];
-    for (const [i, s] of (slides as { title: string; body?: string }[]).entries()) {
-      const img = await renderSlide({ title: s.title ?? "", body: s.body ?? "", n: i + 1, total: slides.length, theme, handle });
+    for (const [i, s] of (slides as { title: string; body?: string; bg?: string }[]).entries()) {
+      const bg = typeof s.bg === "string" && s.bg.startsWith("data:image/") ? s.bg : undefined;
+      const img = await renderSlide({ title: s.title ?? "", body: s.body ?? "", n: i + 1, total: slides.length, theme, handle, bg });
       const blob = await put(`designs/${stamp}-${i + 1}.png`, await img.arrayBuffer(), {
         access: "public",
         contentType: "image/png",

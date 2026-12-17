@@ -8,7 +8,7 @@ AI-powered tool to create and publish Instagram posts and manage Meta Ads.
 - **Projects** – one per brand/client: add Instagram and other handles, write a brief, get an AI review (score, audience, voice, content pillars, per-handle tips, improved brief). Every post, calendar and ad is written in the chosen project's voice.
   - **Competitors**: add competitor handles → table of followers, posts/week, engagement rate, format mix (live for Instagram Business/Creator accounts once your IG is connected), Ad Library links, and AI insights (what works, opportunities, borrow/avoid, idea seeds).
 - **Ideas** – idea bank per project (10–30 at a time, by pillar/format/goal); star, filter, turn into a post, a **Reel script**, or **posts for every platform** (Instagram, Facebook, LinkedIn, Threads, X, Stories).
-- **Create post** – brief → AI caption, slide text, hashtags → **free built-in designer** (6 themes, English + Hindi fonts) or Canva → publish or schedule
+- **Create post** – brief → AI caption, slide text, hashtags → **free built-in designer** (6 themes, English + Hindi fonts; add your own photo to any slide and the headline is placed on top) or Canva; optional 🍌 Gemini/Nano Banana AI photos (needs billing on the Google AI Studio project) → publish or schedule
 - **Calendar** – saved per project and month; uses starred ideas first; edit dates/formats/topics; **Create all drafts** writes caption, slides and hashtags for every post; export CSV
 - **Posts** – drafts, scheduled and published
 - **Meta ads** – 3 ad copy variations for A/B tests

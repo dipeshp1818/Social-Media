@@ -21,10 +21,12 @@ function loadFonts() {
   return fontsP;
 }
 
-export type RenderInput = { title: string; body?: string; n: number; total: number; theme: string; handle?: string };
+export type RenderInput = { title: string; body?: string; n: number; total: number; theme: string; handle?: string; bg?: string };
 
 /** Draws one 1080×1080 post image. Free, no external service. */
-export async function renderSlide({ title, body = "", n, total, theme, handle }: RenderInput) {
+export async function renderSlide(input: RenderInput) {
+  if (input.bg) return renderPhotoSlide(input);
+  const { title, body = "", n, total, theme, handle } = input;
   const t = THEMES[(theme as ThemeId) in THEMES ? (theme as ThemeId) : "brand"];
   const cover = n === 1;
   const len = title.length;
@@ -59,6 +61,47 @@ export async function renderSlide({ title, body = "", n, total, theme, handle }:
 
         <div style={{ display: "flex", justifyContent: "flex-end", fontSize: 30, color: t.accent, fontWeight: 700 }}>
           {total > 1 && n < total ? "Swipe for more" : total > 1 ? "Save this post" : ""}
+        </div>
+      </div>
+    ),
+    { width: 1080, height: 1080, fonts: await loadFonts() }
+  );
+}
+
+/** Photo layout: full-bleed photo, dark fade at the bottom, headline on top. */
+async function renderPhotoSlide({ title, body = "", n, total, theme, handle, bg }: RenderInput) {
+  const t = THEMES[(theme as ThemeId) in THEMES ? (theme as ThemeId) : "brand"];
+  const len = title.length;
+  const titleSize = len > 60 ? 62 : len > 35 ? 74 : 88;
+  const bodySize = body.length > 140 ? 30 : 36;
+  return new ImageResponse(
+    (
+      <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", fontFamily: "Poppins, 'Noto Devanagari'", color: "#fff" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={bg} width={1080} height={1080} style={{ position: "absolute", top: 0, left: 0, width: 1080, height: 1080, objectFit: "cover" }} />
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: 1080,
+            height: 1080,
+            background: "linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.82) 100%)",
+          }}
+        />
+        <div style={{ position: "absolute", top: 0, left: 0, width: 1080, height: 1080, padding: 80, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 30, color: "rgba(255,255,255,0.92)" }}>
+            <span>{handle ? `@${handle}` : ""}</span>
+            <span>{total > 1 ? `${n}/${total}` : ""}</span>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+            <div style={{ width: 110, height: 10, borderRadius: 6, background: t.accent }} />
+            <div style={{ fontSize: titleSize, fontWeight: 800, lineHeight: 1.1, letterSpacing: -1 }}>{title}</div>
+            {body ? <div style={{ fontSize: bodySize, lineHeight: 1.35, color: "rgba(255,255,255,0.9)" }}>{body}</div> : null}
+            <div style={{ display: "flex", justifyContent: "flex-end", fontSize: 28, fontWeight: 800, color: t.accent }}>
+              {total > 1 && n < total ? "Swipe for more" : total > 1 ? "Save this post" : ""}
+            </div>
+          </div>
         </div>
       </div>
     ),

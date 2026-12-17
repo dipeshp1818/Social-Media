@@ -191,3 +191,8 @@ a:hover { text-decoration: underline; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
 .swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
 .swatch.on { box-shadow: 0 0 0 2px var(--text); }
+.slide-edit { display: flex; flex-direction: column; gap: 6px; }
+.input.sm, .textarea.sm { padding: 5px 8px; font-size: 13px; }
+.textarea.sm { min-height: 54px; }
+.slide-tools { display: flex; gap: 4px; }
+.slide-tools .btn { flex: 1; padding: 4px 6px; }

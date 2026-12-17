@@ -5,6 +5,7 @@ import ProjectPicker from "./ProjectPicker";
 import { Project, projectContext } from "./projects";
 import type { PostSeed } from "./Ideas";
 import { designUrl, THEMES } from "@/lib/themes";
+import { pickImageFile, toSquareJpeg } from "./photo";
 
 type Props = {
   seed?: PostSeed | null;
@@ -29,6 +30,8 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
   const [canvaImages, setCanvaImages] = useState<string[]>([]);
   const [designMode, setDesignMode] = useState<"none" | "free" | "canva">("none");
   const [theme, setTheme] = useState("brand");
+  const [photos, setPhotos] = useState<(string | undefined)[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<Record<number, string>>({});
   const [when, setWhen] = useState("");
 
   const [busy, setBusy] = useState("");
@@ -41,6 +44,7 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
     setFormat(seed.format === "carousel" ? "carousel" : "single");
     setDesignMode("none");
     setCanvaImages([]);
+    setPhotos([]);
     setMsg(null);
     if (seed.draft) {
       setCaption(seed.draft.caption);
@@ -87,17 +91,76 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
       setTags(h);
       setOff(new Set());
       setCanvaImages([]);
+      setPhotos([]);
       setDesignMode("none");
     });
 
   const igHandle = project?.handles.find((h) => h.platform === "instagram")?.username ?? "";
   const images =
-    designMode === "free" ? slides.map((s, i) => designUrl(s, i, slides.length, theme, igHandle)) : designMode === "canva" ? canvaImages : [];
+    designMode === "free"
+      ? slides.map((s, i) => (photos[i] ? photoPreviews[i] ?? "" : designUrl(s, i, slides.length, theme, igHandle)))
+      : designMode === "canva"
+        ? canvaImages
+        : [];
+
+  // Slides with a photo are drawn by POSTing the photo to the designer (too big for a URL).
+  useEffect(() => {
+    if (designMode !== "free") return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const next: Record<number, string> = {};
+      await Promise.all(
+        slides.map(async (sl, i) => {
+          if (!photos[i]) return;
+          const r = await fetch("/api/design", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...sl, n: i + 1, total: slides.length, theme, handle: igHandle, bg: photos[i] }),
+          });
+          if (r.ok) next[i] = URL.createObjectURL(await r.blob());
+        })
+      );
+      if (!cancelled) setPhotoPreviews(next);
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [designMode, slides, photos, theme, igHandle]);
+
+  async function setPhoto(i: number, dataUrl: string | undefined) {
+    const next = [...photos];
+    next[i] = dataUrl;
+    setPhotos(next);
+    setDesignMode("free");
+  }
+
+  async function uploadPhoto(i: number) {
+    const file = await pickImageFile();
+    if (!file) return;
+    try {
+      await setPhoto(i, await toSquareJpeg(file));
+      setMsg({ kind: "ok", text: `Photo added to slide ${i + 1}. The title is placed on top automatically.` });
+    } catch (e: any) {
+      setMsg({ kind: "err", text: e.message });
+    }
+  }
+
+  const aiPhoto = (i: number) =>
+    run("ai" + i, async () => {
+      const r = await api("/api/image/generate", { topic, slideTitle: slides[i]?.title, brief: project?.brief });
+      await setPhoto(i, await toSquareJpeg(r.dataUrl));
+      setMsg({ kind: "ok", text: `AI photo created with ${r.model}.` });
+    });
 
   /** Free designs are drawn on demand; before publishing they're uploaded so Instagram can fetch them. */
   async function ensurePublic(): Promise<string[]> {
     if (designMode !== "free") return canvaImages;
-    const r = await api("/api/design/publish", { slides, theme, handle: igHandle });
+    const r = await api("/api/design/publish", {
+      slides: slides.map((sl, i) => ({ ...sl, bg: photos[i] })),
+      theme,
+      handle: igHandle,
+    });
     setCanvaImages(r.urls);
     setDesignMode("canva");
     return r.urls;
@@ -276,31 +339,46 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
                 <h2>2. Review & edit</h2>
                 <div className="chip-group-label">{format === "single" ? "Image" : `Slides (${slides.length})`}</div>
                 <div className="slides">
-                  {images.length
-                    ? images.map((u, i) => (
-                        <div className="slide img" key={u}>
-                          <img src={u} alt={`Slide ${i + 1}`} />
+                  {slides.map((sl, i) => (
+                    <div key={i} className="slide-edit">
+                      {images[i] ? (
+                        <div className="slide img">
+                          <img src={images[i]} alt={`Slide ${i + 1}`} />
                         </div>
-                      ))
-                    : slides.map((s, i) => (
-                        <div className="slide" key={i}>
+                      ) : (
+                        <div className="slide">
                           <span className="n">{i + 1}/{slides.length}</span>
                           <div>
-                            <input
-                              className="input"
-                              style={{ background: "rgba(255,255,255,.15)", border: 0, color: "#fff", fontWeight: 700, padding: "4px 6px", marginBottom: 6 }}
-                              value={s.title}
-                              onChange={(e) => setSlides(slides.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
-                            />
-                            <textarea
-                              className="textarea"
-                              style={{ background: "rgba(255,255,255,.15)", border: 0, color: "#fff", minHeight: 70, padding: "4px 6px", fontSize: 12 }}
-                              value={s.body}
-                              onChange={(e) => setSlides(slides.map((x, j) => (j === i ? { ...x, body: e.target.value } : x)))}
-                            />
+                            <b>{sl.title}</b>
+                            <div style={{ marginTop: 4 }}>{sl.body}</div>
                           </div>
                         </div>
-                      ))}
+                      )}
+                      <input
+                        className="input sm"
+                        placeholder="Headline"
+                        value={sl.title}
+                        onChange={(e) => setSlides(slides.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
+                      />
+                      <textarea
+                        className="textarea sm"
+                        placeholder="Text (optional)"
+                        value={sl.body}
+                        onChange={(e) => setSlides(slides.map((x, j) => (j === i ? { ...x, body: e.target.value } : x)))}
+                      />
+                      <div className="slide-tools">
+                        <button className="btn sm" onClick={() => uploadPhoto(i)} disabled={!!busy} title="Upload your own photo (free)">
+                          📷 Photo
+                        </button>
+                        <button className="btn sm" onClick={() => aiPhoto(i)} disabled={!!busy} title="Generate with Gemini (Nano Banana) — needs billing on">
+                          {busy === "ai" + i ? <span className="spinner" /> : "🍌"} AI
+                        </button>
+                        {photos[i] && (
+                          <button className="btn sm" onClick={() => setPhoto(i, undefined)} title="Remove photo">✕</button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="field" style={{ marginTop: 18 }}>
