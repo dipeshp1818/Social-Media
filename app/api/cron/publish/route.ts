@@ -4,7 +4,7 @@ import { publishImage, publishCarousel } from "@/lib/instagram";
 
 export const maxDuration = 300;
 
-// Runs hourly (vercel.json). Publishes approved posts whose scheduled time has passed.
+// Runs daily at 09:00 IST (vercel.json; Hobby plan allows one cron run per day). Publishes approved posts whose scheduled time has passed.
 export async function GET(req: Request) {
   const db = getDb();
   if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`)

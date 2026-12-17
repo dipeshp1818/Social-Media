@@ -11,7 +11,7 @@ AI-powered tool to create and publish Instagram posts and manage Meta Ads.
 - **Instagram Graph API** – publish single images & carousels (2–10 slides)
 - **Supabase** – posts & schedule
 - **Vercel Blob** – public image hosting (Instagram needs public URLs)
-- **Vercel Cron** – hourly scheduled publishing
+- **Vercel Cron** – daily scheduled publishing (09:00 IST; hourly needs Vercel Pro)
 
 ## Skills
 Skills are instruction files in `skills/<name>/SKILL.md`. The AI follows them for one job each, so you can change how the tool writes without touching code.
