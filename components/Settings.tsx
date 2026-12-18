@@ -4,6 +4,7 @@ import { api } from "./api";
 
 const services = [
   { key: "gemini", name: "Google Gemini (free)", what: "Default AI: captions, hashtags, reviews, ad copy. Free key from aistudio.google.com", vars: "GEMINI_API_KEY" },
+  { key: "cloudflare", name: "AI photos — Cloudflare (free)", what: "Creates the post photo automatically (FLUX). Free daily allowance, no card. dash.cloudflare.com → AI → Workers AI", vars: "CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN" },
   { key: "openai", name: "ChatGPT / OpenAI (optional, paid)", what: "Backup AI, used only if Gemini isn't set or AI_PROVIDER=openai", vars: "OPENAI_API_KEY" },
   { key: "canva", name: "Canva", what: "Designs images from your brand template", vars: "CANVA_ACCESS_TOKEN, CANVA_BRAND_TEMPLATE_ID" },
   { key: "instagram", name: "Instagram", what: "Publishes posts; also lets project reviews read public profile data", vars: "IG_USER_ID, IG_ACCESS_TOKEN" },

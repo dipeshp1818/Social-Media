@@ -24,6 +24,7 @@ export async function GET(req: Request) {
   const has = (...keys: string[]) => keys.every((k) => !!process.env[k]);
   return NextResponse.json({
     gemini: has("GEMINI_API_KEY"),
+    cloudflare: has("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"),
     openai: has("OPENAI_API_KEY"),
     canva: has("CANVA_ACCESS_TOKEN", "CANVA_BRAND_TEMPLATE_ID"),
     instagram: has("IG_USER_ID", "IG_ACCESS_TOKEN"),

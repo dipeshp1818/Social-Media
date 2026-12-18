@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, Hashtags, Slide } from "./api";
 import ProjectPicker from "./ProjectPicker";
 import { Project, projectContext } from "./projects";
@@ -36,6 +36,15 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
   const [layout, setLayout] = useState<"split" | "overlay">("split");
   const [activeSlide, setActiveSlide] = useState(0);
   const [dragOver, setDragOver] = useState<number | null>(null);
+  const [aiPhotos, setAiPhotos] = useState(false); // true when free AI photos (Cloudflare) are connected
+  const autoPhotoFor = useRef<string>("");
+
+  useEffect(() => {
+    fetch("/api/status")
+      .then((r) => r.json())
+      .then((s) => setAiPhotos(!!s.cloudflare))
+      .catch(() => {});
+  }, []);
   const [when, setWhen] = useState("");
 
   const [busy, setBusy] = useState("");
@@ -196,8 +205,16 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
     run("ai" + i, async () => {
       const r = await api("/api/image/generate", { topic, slideTitle: slides[i]?.title, brief: project?.brief });
       await setPhoto(i, await toSquareJpeg(r.dataUrl));
-      setMsg({ kind: "ok", text: `AI photo created with ${r.model}.` });
+      setMsg({ kind: "ok", text: `AI photo created (${r.model}). Click ✨ again for a different one.` });
     });
+
+  // With free AI photos connected, the cover photo is created automatically after the text.
+  useEffect(() => {
+    const key = slides[0]?.title ? `${topic}|${slides[0].title}` : "";
+    if (!aiPhotos || !key || photos[0] || busy || autoPhotoFor.current === key) return;
+    autoPhotoFor.current = key;
+    aiPhoto(0);
+  }, [aiPhotos, slides, photos, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Free designs are drawn on demand; before publishing they're uploaded so Instagram can fetch them. */
   async function ensurePublic(): Promise<string[]> {
@@ -466,8 +483,8 @@ export default function CreatePost({ seed, projects, projectId, onProjectChange 
                         <button className="btn sm" onClick={() => copyPrompt(i)} title="Copy a ready-made image prompt and open Gemini (free)">
                           📋 Prompt
                         </button>
-                        <button className="btn sm" onClick={() => aiPhoto(i)} disabled={!!busy} title="Generate with Gemini (Nano Banana) — needs billing on">
-                          {busy === "ai" + i ? <span className="spinner" /> : "🍌"}
+                        <button className="btn sm" onClick={() => aiPhoto(i)} disabled={!!busy} title="Create an AI photo for this slide">
+                          {busy === "ai" + i ? <span className="spinner" /> : "✨"} AI
                         </button>
                         {photos[i] && (
                           <button className="btn sm" onClick={() => setPhoto(i, undefined)} title="Remove photo">✕</button>
